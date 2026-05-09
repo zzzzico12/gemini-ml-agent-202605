@@ -1,0 +1,13 @@
+google-genai
+pandas
+scikit-learn
+lightgbm
+flask
+gunicorn
+joblib
+numpy
+matplotlib
+scipy
+google-cloud-storage
+python-dotenv
+google-auth
