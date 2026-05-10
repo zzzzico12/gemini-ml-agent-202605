@@ -22,6 +22,7 @@ class AutonomousMLAgent:
             project=project_id, 
             location=location
         )
+        self.project_id = project_id
         self.model_id = "gemini-2.5-flash"
         self.gcs_bucket_name = gcs_bucket_name
         print(f"Initialized AutonomousMLAgent with model: {self.model_id} in {location}")
@@ -98,7 +99,7 @@ Output ONLY the executable Python code. Do not use markdown code blocks like ```
                 
                 # モデルをGCSにアップロード
                 if self.gcs_bucket_name:
-                    storage_client = storage.Client(project=self.client.project)
+                    storage_client = storage.Client(project=self.project_id)
                     bucket = storage_client.bucket(self.gcs_bucket_name)
                     blob = bucket.blob('model.joblib')
                     blob.upload_from_filename('model.joblib')

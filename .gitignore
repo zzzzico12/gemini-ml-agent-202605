@@ -4,6 +4,8 @@ __pycache__/
 *.joblib
 .DS_Store
 .python-version
+# Generated experiment data and logs
+projects/
 
 # 不要な古いDockerfile
 dockerfile

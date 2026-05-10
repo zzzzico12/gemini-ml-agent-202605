@@ -1,10 +1,11 @@
 import os
 import tempfile
 import joblib
+import json
 import pandas as pd
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, render_template
 from google.cloud import storage
-from autonomous_ml_agent import AutonomousMLAgent
+from autonomous_multi_agent import AutonomousMultiAgentSystem
 from dotenv import load_dotenv
 import google.auth
 
@@ -38,8 +39,57 @@ GCS_BUCKET_NAME = os.getenv("GCS_BUCKET_NAME")
 if not GCS_BUCKET_NAME:
     print("Warning: GCS_BUCKET_NAME environment variable is not set. Model persistence will not work.")
 
-# 安定性とクレジット利用を考慮し、Gemini 2.5 Flash を us-central1 で使用します
-agent = AutonomousMLAgent(project_id=PROJECT_ID, location="us-central1", gcs_bucket_name=GCS_BUCKET_NAME)
+# マルチエージェント・システムを初期化します
+agent = AutonomousMultiAgentSystem(project_id=PROJECT_ID, location="us-central1", gcs_bucket_name=GCS_BUCKET_NAME)
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+@app.route('/api/projects', methods=['GET'])
+def list_projects():
+    projects_dir = 'projects'
+    if not os.path.exists(projects_dir):
+        return jsonify([])
+    # フォルダ名（プロジェクト名）のリストを返す
+    return jsonify([d for d in os.listdir(projects_dir) if os.path.isdir(os.path.join(projects_dir, d))])
+
+@app.route('/api/projects/<name>', methods=['GET'])
+def get_project(name):
+    base_dir = os.path.join('projects', name)
+    if not os.path.exists(base_dir):
+        return jsonify({"error": "Project not found"}), 404
+    
+    # 戦略計画の読み込み
+    plan = ""
+    plan_path = os.path.join(base_dir, 'plan', 'experiment_plan.md')
+    if os.path.exists(plan_path):
+        with open(plan_path, 'r', encoding='utf-8') as f:
+            plan = f.read()
+    
+    # 実験履歴の読み込み
+    experiments = []
+    exp_dir = os.path.join(base_dir, 'experiments')
+    if os.path.exists(exp_dir):
+        runs = sorted([d for d in os.listdir(exp_dir) if d.startswith('run_')])
+        for run in runs:
+            run_path = os.path.join(exp_dir, run)
+            res_path = os.path.join(run_path, 'analysis_results.json')
+            code_path = os.path.join(run_path, 'experiment_code.py')
+            
+            result = {}
+            if os.path.exists(res_path):
+                with open(res_path, 'r', encoding='utf-8') as f:
+                    result = json.load(f)
+            
+            code = ""
+            if os.path.exists(code_path):
+                with open(code_path, 'r', encoding='utf-8') as f:
+                    code = f.read()
+            
+            experiments.append({"id": run, "result": result, "code": code})
+            
+    return jsonify({"name": name, "plan": plan, "experiments": experiments})
 
 # 学習済みモデルをキャッシュする変数
 loaded_model = None
@@ -52,6 +102,7 @@ def train():
     
     file = request.files['file']
     target_column = request.form.get('target_column')
+    project_name = request.form.get('project_name', 'default_analysis')
     
     if not target_column:
         return jsonify({"error": "target_column is required"}), 400
@@ -61,7 +112,7 @@ def train():
         tmp_path = tmp.name
 
     try:
-        success, message = agent.analyze_and_run(tmp_path, target_column)
+        success, message = agent.run_autonomous_pipeline(tmp_path, target_column, project_name=project_name)
         status_code = 200 if success else 500
         if not success:
             print(f"Agent Execution Error: {message}")

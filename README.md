@@ -1,6 +1,6 @@
-# Autonomous MLOps Agent with Gemini 2.5 Flash
+# Autonomous MLOps Multi-Agent System with Gemini 2.5 Flash
 
-このプロジェクトは、Gemini 2.5 Flash (Vertex AI) を活用して、アップロードされたCSVデータから自律的にモデル学習（LightGBM）と自己修復を行うMLOpsエージェントです。
+このプロジェクトは、Gemini 2.5 Flash (Vertex AI) を活用し、4つの専門エージェントが協調してデータ分析、戦略立案、コーディング、および自己改善を行う自律型MLOpsシステムです。
 
 ## セットアップ
 
@@ -39,8 +39,13 @@ python main.py
 
 ### テストリクエスト
 別のターミナルからCSVを送信して学習を開始します。
+`project_name` を指定することで、実験結果がフォルダごとに整理されます。
 ```bash
-curl -X POST -F "file=@test.csv" -F "target_column=target" http://127.0.0.1:8080/train
+curl -X POST \
+     -F "file=@test.csv" \
+     -F "target_column=target" \
+     -F "project_name=my_first_experiment" \
+     http://127.0.0.1:8080/train
 ```
 
 学習後、予測を行います。
